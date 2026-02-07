@@ -31,7 +31,7 @@ export default function OrderTrackPage() {
 
     const interval = setInterval(async () => {
       // Refresh only active orders
-      const activeOrders = orders.filter(order => 
+      const activeOrders = orders.filter(order =>
         !['completed', 'cancelled'].includes(order.status)
       )
 
@@ -119,11 +119,11 @@ export default function OrderTrackPage() {
   }
 
   // Filter active orders (not completed/cancelled)
-  const activeOrders = orders.filter(order => 
+  const activeOrders = orders.filter(order =>
     !['completed', 'cancelled'].includes(order.status)
   )
 
-  const pastOrders = orders.filter(order => 
+  const pastOrders = orders.filter(order =>
     ['completed', 'cancelled'].includes(order.status)
   )
 
@@ -153,10 +153,10 @@ export default function OrderTrackPage() {
               disabled={refreshing}
               className="flex items-center space-x-2 text-primary-600 hover:text-primary-700 text-sm font-medium"
             >
-              <svg 
-                className={`w-5 h-5 ${refreshing ? 'animate-spin' : ''}`} 
-                fill="none" 
-                stroke="currentColor" 
+              <svg
+                className={`w-5 h-5 ${refreshing ? 'animate-spin' : ''}`}
+                fill="none"
+                stroke="currentColor"
                 viewBox="0 0 24 24"
               >
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
@@ -201,34 +201,19 @@ export default function OrderTrackPage() {
                       </div>
                     </div>
 
-                    {/* Status Progress */}
+                    {/* Status Progress - Simplified */}
                     <div className="mt-4">
-                      <div className="flex items-center justify-between">
-                        {getStatusSteps(order.status).map((step, index) => (
-                          <div key={step.status} className="flex-1 relative">
-                            <div className="flex flex-col items-center">
-                              <div className={`w-10 h-10 rounded-full flex items-center justify-center text-lg ${
-                                step.completed 
-                                  ? 'bg-green-500 text-white' 
-                                  : step.active
-                                  ? 'bg-orange-500 text-white animate-pulse'
-                                  : 'bg-gray-200 text-gray-400'
-                              }`}>
-                                {step.icon}
-                              </div>
-                              <p className={`text-xs mt-1 font-medium ${
-                                step.completed || step.active ? 'text-gray-900' : 'text-gray-400'
-                              }`}>
-                                {step.label}
-                              </p>
-                            </div>
-                            {index < getStatusSteps(order.status).length - 1 && (
-                              <div className={`absolute top-5 left-1/2 w-full h-0.5 ${
-                                step.completed ? 'bg-green-500' : 'bg-gray-200'
-                              }`}></div>
-                            )}
-                          </div>
-                        ))}
+                      <div className="bg-orange-50 rounded-lg p-4 text-center">
+                        <p className="font-medium text-gray-900 mb-1">
+                          {getStatusText(order.status)}
+                        </p>
+                        <p className="text-sm text-gray-600">
+                          {order.status === 'pending' && 'We have received your order.'}
+                          {order.status === 'confirmed' && 'Your order is confirmed.'}
+                          {order.status === 'preparing' && 'Your food is being prepared.'}
+                          {order.status === 'ready' && 'Your order is ready to serve.'}
+                          {order.status === 'served' && 'Enjoy your meal!'}
+                        </p>
                       </div>
                     </div>
                   </div>
@@ -242,10 +227,10 @@ export default function OrderTrackPage() {
                       <span className="font-semibold text-gray-900">
                         {order.items.length} items • ₹{order.total.toFixed(2)}
                       </span>
-                      <svg 
+                      <svg
                         className={`w-5 h-5 text-gray-400 transition-transform ${selectedOrder === order._id ? 'rotate-180' : ''}`}
-                        fill="none" 
-                        stroke="currentColor" 
+                        fill="none"
+                        stroke="currentColor"
                         viewBox="0 0 24 24"
                       >
                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />

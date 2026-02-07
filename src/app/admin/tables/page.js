@@ -56,6 +56,16 @@ export default function TablesManagementPage() {
   const searchInputRef = useRef(null)
   const noteInputRefs = useRef([])
   const qtyInputRefs = useRef([])
+  const prevOrdersRef = useRef([]) // Track previous orders for new order detection
+
+  // Voice notification function
+  const playNotification = (tableNum) => {
+    if ('speechSynthesis' in window) {
+      const utterance = new SpeechSynthesisUtterance(`New order received at table number ${tableNum}`)
+      utterance.rate = 0.9
+      window.speechSynthesis.speak(utterance)
+    }
+  }
 
   // ---------- Auth & Data Fetch ----------
   useEffect(() => {
@@ -66,6 +76,13 @@ export default function TablesManagementPage() {
     if (isAuthenticated) {
       fetchData()
       fetchAllMenuItems()
+
+      // Auto-refresh every 15 seconds
+      const interval = setInterval(() => {
+        fetchData(true) // silent refresh
+      }, 15000)
+
+      return () => clearInterval(interval)
     }
   }, [isAuthenticated, authLoading, router])
 
@@ -82,17 +99,35 @@ export default function TablesManagementPage() {
       const ordersResponse = await adminFetch('/api/orders?status=pending,confirmed,preparing,ready,served&populate=true')
       const ordersData = await ordersResponse.json()
       if (ordersData.success) {
-        setOrders(ordersData.data.orders)
+        const currentOrders = ordersData.data.orders
+        setOrders(currentOrders)
+
+        // Check for new orders
+        if (prevOrdersRef.current.length > 0) {
+          const newOrders = currentOrders.filter(curr =>
+            !prevOrdersRef.current.some(prev => prev._id === curr._id)
+          )
+
+          if (newOrders.length > 0) {
+            // Play notification for the first new order found
+            const tableNum = newOrders[0].tableNumber
+            playNotification(tableNum)
+            toast.success(`New order at Table ${tableNum}!`)
+          }
+        }
+
+        // Update ref
+        prevOrdersRef.current = currentOrders
 
         const customerCount = {}
-        ordersData.data.orders.forEach(order => {
+        currentOrders.forEach(order => {
           const baseTableNumber = String(order.tableNumber).replace(/[A-Z]/g, '')
           customerCount[baseTableNumber] = (customerCount[baseTableNumber] || 0) + 1
         })
         setCustomersPerTable(customerCount)
 
         if (selectedSubTable) {
-          const updatedSubTableOrders = ordersData.data.orders.filter(order =>
+          const updatedSubTableOrders = currentOrders.filter(order =>
             String(order.tableNumber) === String(selectedSubTable.tableNumber) &&
             ['pending', 'confirmed', 'preparing', 'ready', 'served'].includes(order.status)
           )
@@ -1261,12 +1296,26 @@ export default function TablesManagementPage() {
         method: 'POST',
         body: JSON.stringify({
           ...generatedBill,
+          items: generatedBill.items.map(item => ({
+            ...item,
+            name: item.itemName, // Ensure name is set (schema expects name)
+            price: item.rate,    // Map rate to price (schema expects price)
+            id: item.itemId || item.id // Ensure id is present
+          })),
           orders: [finalOrderId],
           tableId: selectedTable?._id
         }),
       })
 
-      await billResponse.json()
+
+
+      const billResult = await billResponse.json()
+
+      if (!billResult.success) {
+        toast.error('Payment recorded but failed to create Bill record: ' + (billResult.error || 'Unknown error'))
+        console.error('Bill creation failed:', billResult)
+        // We don't return here, we still show success for payment, but warn about bill
+      }
 
       setProcessing(false)
       toast.success('✅ Payment completed!')

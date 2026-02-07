@@ -9,24 +9,26 @@ import { requirePermission, handleAuthError } from '@/lib/auth'
 export async function GET(request, { params }) {
   try {
     await connectDB()
-    
-    const category = await Category.findById(params.id).lean()
-    
+
+    const { id } = await params
+
+    const category = await Category.findById(id).lean()
+
     if (!category) {
       return NextResponse.json(
         { success: false, error: 'Category not found' },
         { status: 404 }
       )
     }
-    
+
     // Get item count for this category
     const itemCount = await MenuItem.countDocuments({
       category: category._id,
       isAvailable: true
     })
-    
+
     category.itemCount = itemCount
-    
+
     return NextResponse.json(
       {
         success: true,
@@ -34,7 +36,7 @@ export async function GET(request, { params }) {
       },
       { status: 200 }
     )
-    
+
   } catch (error) {
     console.error('Get category error:', error)
     return NextResponse.json(
@@ -49,28 +51,30 @@ export async function PUT(request, { params }) {
   try {
     // Check permissions
     await requirePermission(request, 'canManageMenu')
-    
+
     await connectDB()
-    
+
     const data = await request.json()
-    
+
     // Check if category exists
-    const category = await Category.findById(params.id)
-    
+    const { id } = await params
+
+    const category = await Category.findById(id)
+
     if (!category) {
       return NextResponse.json(
         { success: false, error: 'Category not found' },
         { status: 404 }
       )
     }
-    
+
     // If name is being updated, check for duplicates
     if (data.name && data.name !== category.name) {
       const existingCategory = await Category.findOne({
         name: { $regex: new RegExp(`^${data.name}$`, 'i') },
-        _id: { $ne: params.id }
+        _id: { $ne: id }
       })
-      
+
       if (existingCategory) {
         return NextResponse.json(
           { success: false, error: 'Category with this name already exists' },
@@ -78,14 +82,14 @@ export async function PUT(request, { params }) {
         )
       }
     }
-    
+
     // Update category
     const updatedCategory = await Category.findByIdAndUpdate(
-      params.id,
+      id,
       { $set: data },
       { new: true, runValidators: true }
     )
-    
+
     return NextResponse.json(
       {
         success: true,
@@ -94,12 +98,12 @@ export async function PUT(request, { params }) {
       },
       { status: 200 }
     )
-    
+
   } catch (error) {
     if (error.message === 'UNAUTHORIZED' || error.message === 'FORBIDDEN') {
       return handleAuthError(error)
     }
-    
+
     console.error('Update category error:', error)
     return NextResponse.json(
       { success: false, error: 'Internal server error' },
@@ -113,33 +117,35 @@ export async function DELETE(request, { params }) {
   try {
     // Check permissions
     await requirePermission(request, 'canManageMenu')
-    
+
     await connectDB()
-    
-    const category = await Category.findById(params.id)
-    
+
+    const { id } = await params
+
+    const category = await Category.findById(id)
+
     if (!category) {
       return NextResponse.json(
         { success: false, error: 'Category not found' },
         { status: 404 }
       )
     }
-    
+
     // Check if category has menu items
-    const itemCount = await MenuItem.countDocuments({ category: params.id })
-    
+    const itemCount = await MenuItem.countDocuments({ category: id })
+
     if (itemCount > 0) {
       return NextResponse.json(
-        { 
-          success: false, 
-          error: `Cannot delete category. It has ${itemCount} menu items. Please move or delete the items first.` 
+        {
+          success: false,
+          error: `Cannot delete category. It has ${itemCount} menu items. Please move or delete the items first.`
         },
         { status: 400 }
       )
     }
-    
-    await Category.findByIdAndDelete(params.id)
-    
+
+    await Category.findByIdAndDelete(id)
+
     return NextResponse.json(
       {
         success: true,
@@ -147,12 +153,12 @@ export async function DELETE(request, { params }) {
       },
       { status: 200 }
     )
-    
+
   } catch (error) {
     if (error.message === 'UNAUTHORIZED' || error.message === 'FORBIDDEN') {
       return handleAuthError(error)
     }
-    
+
     console.error('Delete category error:', error)
     return NextResponse.json(
       { success: false, error: 'Internal server error' },

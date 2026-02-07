@@ -29,8 +29,8 @@ export default function InventoryManagementPage() {
     type: 'main',
     quantity: '',
     unit: 'kg',
-    minStock: '',
-    price: '',
+    minStockLevel: '',
+    costPerUnit: '',
     supplier: '',
     description: ''
   })
@@ -47,7 +47,7 @@ export default function InventoryManagementPage() {
       router.push('/admin/login')
       return
     }
-    
+
     if (isAuthenticated) {
       fetchData()
     }
@@ -56,34 +56,34 @@ export default function InventoryManagementPage() {
   const fetchData = async () => {
     try {
       setLoading(true)
-      
+
       // Fetch inventory items
       const itemsResponse = await adminFetch('/api/inventory')
       const itemsData = await itemsResponse.json()
-      
+
       if (itemsData.success) {
-        setInventoryItems(itemsData.data.items)
+        setInventoryItems(itemsData.data.ingredients || [])
       }
-      
+
       // Fetch categories for filter
       const categoriesResponse = await adminFetch('/api/inventory/categories')
       const categoriesData = await categoriesResponse.json()
-      
+
       if (categoriesData.success) {
         setCategories([
           { id: 'all', name: 'All Items', icon: '📦' },
           ...categoriesData.data.categories
         ])
       }
-      
+
       // Fetch suppliers
       const suppliersResponse = await adminFetch('/api/inventory/suppliers')
       const suppliersData = await suppliersResponse.json()
-      
+
       if (suppliersData.success) {
         setSuppliers(suppliersData.data.suppliers)
       }
-      
+
       setLoading(false)
     } catch (error) {
       console.error('Error fetching inventory:', error)
@@ -106,24 +106,25 @@ export default function InventoryManagementPage() {
   const filteredItems = inventoryItems?.filter(item => {
     const matchesSearch = item.name.toLowerCase().includes(searchTerm.toLowerCase())
     const matchesCategory = filter === 'all' || item.category === filter
-    const matchesType = item.type === viewType
+    const itemType = item.type || 'main'
+    const matchesType = itemType === viewType
     return matchesSearch && matchesCategory && matchesType
   })
 
-  const lowStockItems = inventoryItems?.filter(item => item.quantity <= item.minStock)
-  const totalValue = inventoryItems?.reduce((sum, item) => sum + (item.quantity * item.price), 0)
-  const mainStockCount = inventoryItems?.filter(item => item.type === 'main').length
+  const lowStockItems = inventoryItems?.filter(item => item.quantity <= item.minStockLevel)
+  const totalValue = inventoryItems?.reduce((sum, item) => sum + (item.quantity * item.costPerUnit), 0)
+  const mainStockCount = inventoryItems?.filter(item => (item.type || 'main') === 'main').length
   const counterStockCount = inventoryItems?.filter(item => item.type === 'counter').length
 
   // Get category counts
   const getCategoryCount = (categoryId) => {
-    if (categoryId === 'all') return inventoryItems?.filter(i => i.type === viewType).length
-    return inventoryItems?.filter(i => i.category === categoryId && i.type === viewType).length
+    if (categoryId === 'all') return inventoryItems?.filter(i => (i.type || 'main') === viewType).length
+    return inventoryItems?.filter(i => i.category === categoryId && (i.type || 'main') === viewType).length
   }
 
   const handleSubmit = async (e) => {
     e.preventDefault()
-    
+
     try {
       if (editingItem) {
         // Update existing item
@@ -131,9 +132,9 @@ export default function InventoryManagementPage() {
           method: 'PUT',
           body: JSON.stringify(formData)
         })
-        
+
         const result = await response.json()
-        
+
         if (result.success) {
           toast.success('Item updated successfully!')
           fetchData()
@@ -147,9 +148,9 @@ export default function InventoryManagementPage() {
           method: 'POST',
           body: JSON.stringify(formData)
         })
-        
+
         const result = await response.json()
-        
+
         if (result.success) {
           toast.success('Item added successfully!')
           fetchData()
@@ -178,9 +179,9 @@ export default function InventoryManagementPage() {
           notes: supplyData.notes || undefined
         })
       })
-      
+
       const result = await response.json()
-      
+
       if (result.success) {
         toast.success(`Added ${supplyData.quantity} ${selectedItem.unit} of ${selectedItem.name}`)
         fetchData()
@@ -201,11 +202,11 @@ export default function InventoryManagementPage() {
     setFormData({
       name: item.name,
       category: item.category,
-      type: item.type,
+      type: item.type || 'main',
       quantity: item.quantity,
       unit: item.unit,
-      minStock: item.minStock,
-      price: item.price,
+      minStockLevel: item.minStockLevel,
+      costPerUnit: item.costPerUnit,
       supplier: item.supplier || '',
       description: item.description || ''
     })
@@ -214,14 +215,14 @@ export default function InventoryManagementPage() {
 
   const handleDelete = async (id) => {
     if (!confirm('Are you sure you want to delete this item?')) return
-    
+
     try {
       const response = await adminFetch(`/api/inventory/${id}`, {
         method: 'DELETE'
       })
-      
+
       const result = await response.json()
-      
+
       if (result.success) {
         toast.success('Item deleted successfully!')
         fetchData()
@@ -241,8 +242,8 @@ export default function InventoryManagementPage() {
       type: 'main',
       quantity: '',
       unit: 'kg',
-      minStock: '',
-      price: '',
+      minStockLevel: '',
+      costPerUnit: '',
       supplier: '',
       description: ''
     })
@@ -253,10 +254,10 @@ export default function InventoryManagementPage() {
   return (
     <div className="flex h-screen bg-gray-50 overflow-hidden">
       <AdminSidebar isOpen={sidebarOpen} setIsOpen={setSidebarOpen} />
-      
+
       <div className={`flex-1 flex flex-col transition-all duration-300 ${sidebarOpen ? 'lg:ml-64' : 'lg:ml-20'}`}>
         <AdminNavbar toggleSidebar={() => setSidebarOpen(!sidebarOpen)} />
-        
+
         <main className="flex-1 overflow-y-auto p-6">
           <div className="max-w-7xl mx-auto">
             {/* Header */}
@@ -339,21 +340,19 @@ export default function InventoryManagementPage() {
               <div className="flex items-center space-x-4 mb-6">
                 <button
                   onClick={() => setViewType('main')}
-                  className={`px-6 py-3 rounded-xl font-semibold transition-all ${
-                    viewType === 'main'
-                      ? 'bg-gradient-to-r from-orange-500 to-red-500 text-white shadow-lg'
-                      : 'bg-white text-gray-600 border-2 border-gray-200 hover:border-orange-300'
-                  }`}
+                  className={`px-6 py-3 rounded-xl font-semibold transition-all ${viewType === 'main'
+                    ? 'bg-gradient-to-r from-orange-500 to-red-500 text-white shadow-lg'
+                    : 'bg-white text-gray-600 border-2 border-gray-200 hover:border-orange-300'
+                    }`}
                 >
                   🍽️ Main Stock ({mainStockCount})
                 </button>
                 <button
                   onClick={() => setViewType('counter')}
-                  className={`px-6 py-3 rounded-xl font-semibold transition-all ${
-                    viewType === 'counter'
-                      ? 'bg-gradient-to-r from-orange-500 to-red-500 text-white shadow-lg'
-                      : 'bg-white text-gray-600 border-2 border-gray-200 hover:border-orange-300'
-                  }`}
+                  className={`px-6 py-3 rounded-xl font-semibold transition-all ${viewType === 'counter'
+                    ? 'bg-gradient-to-r from-orange-500 to-red-500 text-white shadow-lg'
+                    : 'bg-white text-gray-600 border-2 border-gray-200 hover:border-orange-300'
+                    }`}
                 >
                   🥤 Counter Stock ({counterStockCount})
                 </button>
@@ -383,11 +382,10 @@ export default function InventoryManagementPage() {
                   <button
                     key={category.id}
                     onClick={() => setFilter(category.id)}
-                    className={`flex-shrink-0 px-5 py-2.5 rounded-xl font-semibold transition-all ${
-                      filter === category.id
-                        ? 'bg-orange-500 text-white shadow-lg'
-                        : 'bg-white text-gray-600 hover:bg-gray-50 border-2 border-gray-200'
-                    }`}
+                    className={`flex-shrink-0 px-5 py-2.5 rounded-xl font-semibold transition-all ${filter === category.id
+                      ? 'bg-orange-500 text-white shadow-lg'
+                      : 'bg-white text-gray-600 hover:bg-gray-50 border-2 border-gray-200'
+                      }`}
                   >
                     {category.icon} {category.name} ({getCategoryCount(category.id)})
                   </button>
@@ -434,11 +432,10 @@ export default function InventoryManagementPage() {
                   <div
                     key={item._id}
                     onClick={() => setSelectedItem(item)}
-                    className={`group relative bg-white rounded-2xl p-5 border-2 transition-all cursor-pointer hover:shadow-xl hover:scale-105 ${
-                      item.quantity <= item.minStock
-                        ? 'border-red-300 hover:border-red-400 bg-red-50'
-                        : 'border-gray-200 hover:border-orange-300'
-                    }`}
+                    className={`group relative bg-white rounded-2xl p-5 border-2 transition-all cursor-pointer hover:shadow-xl hover:scale-105 ${item.quantity <= item.minStockLevel
+                      ? 'border-red-300 hover:border-red-400 bg-red-50'
+                      : 'border-gray-200 hover:border-orange-300'
+                      }`}
                   >
                     {/* Quick Actions */}
                     <div className="absolute top-3 right-3 opacity-0 group-hover:opacity-100 transition-opacity flex space-x-1">
@@ -476,19 +473,18 @@ export default function InventoryManagementPage() {
                     <div className="space-y-2 mb-3">
                       <div className="flex items-center justify-between">
                         <span className="text-sm text-gray-600">Stock:</span>
-                        <span className={`font-bold ${
-                          item.quantity <= item.minStock ? 'text-red-600' : 'text-gray-900'
-                        }`}>
+                        <span className={`font-bold ${item.quantity <= item.minStockLevel ? 'text-red-600' : 'text-gray-900'
+                          }`}>
                           {item.quantity} {item.unit}
                         </span>
                       </div>
                       <div className="flex items-center justify-between">
                         <span className="text-sm text-gray-600">Min:</span>
-                        <span className="text-gray-700 font-medium">{item.minStock} {item.unit}</span>
+                        <span className="text-gray-700 font-medium">{item.minStockLevel} {item.unit}</span>
                       </div>
                       <div className="flex items-center justify-between">
                         <span className="text-sm text-gray-600">Price:</span>
-                        <span className="text-orange-600 font-bold">₹{item.price}</span>
+                        <span className="text-orange-600 font-bold">₹{item.costPerUnit}</span>
                       </div>
                     </div>
 
@@ -496,21 +492,19 @@ export default function InventoryManagementPage() {
                     <div className="mb-3">
                       <div className="w-full bg-gray-200 rounded-full h-2">
                         <div
-                          className={`h-2 rounded-full transition-all ${
-                            item.quantity <= item.minStock ? 'bg-red-500' : 'bg-green-500'
-                          }`}
-                          style={{ width: `${Math.min((item.quantity / item.minStock) * 100, 100)}%` }}
+                          className={`h-2 rounded-full transition-all ${item.quantity <= item.minStockLevel ? 'bg-red-500' : 'bg-green-500'
+                            }`}
+                          style={{ width: `${Math.min((item.quantity / item.minStockLevel) * 100, 100)}%` }}
                         ></div>
                       </div>
                     </div>
 
                     {/* Status Badge */}
-                    <div className={`inline-block px-3 py-1 rounded-lg text-xs font-semibold ${
-                      item.quantity <= item.minStock
-                        ? 'bg-red-100 text-red-700'
-                        : 'bg-green-100 text-green-700'
-                    }`}>
-                      {item.quantity <= item.minStock ? '⚠️ Low Stock' : '✅ In Stock'}
+                    <div className={`inline-block px-3 py-1 rounded-lg text-xs font-semibold ${item.quantity <= item.minStockLevel
+                      ? 'bg-red-100 text-red-700'
+                      : 'bg-green-100 text-green-700'
+                      }`}>
+                      {item.quantity <= item.minStockLevel ? '⚠️ Low Stock' : '✅ In Stock'}
                     </div>
 
                     {/* Category Badge */}
@@ -527,7 +521,7 @@ export default function InventoryManagementPage() {
                 <span className="text-6xl mb-4 block">📦</span>
                 <h3 className="text-2xl font-bold text-gray-900 mb-2">No Items Found</h3>
                 <p className="text-gray-600 mb-6">
-                  {searchTerm 
+                  {searchTerm
                     ? `No items match "${searchTerm}"`
                     : 'No inventory items in this category'}
                 </p>
@@ -553,7 +547,7 @@ export default function InventoryManagementPage() {
             <h2 className="text-2xl font-bold text-gray-900 mb-6">
               {editingItem ? 'Edit Item' : 'Add New Item'}
             </h2>
-            
+
             <form onSubmit={handleSubmit} className="space-y-5">
               {/* Item Name */}
               <div>
@@ -624,12 +618,16 @@ export default function InventoryManagementPage() {
                     className="w-full px-4 py-3 bg-gray-50 border-2 border-gray-200 rounded-xl focus:border-orange-400 focus:outline-none transition-all"
                   >
                     <option value="kg">Kilograms (kg)</option>
-                    <option value="liters">Liters</option>
+                    <option value="g">Grams (g)</option>
+                    <option value="L">Liters (L)</option>
+                    <option value="ml">Milliliters (ml)</option>
                     <option value="pieces">Pieces</option>
                     <option value="bottles">Bottles</option>
                     <option value="packets">Packets</option>
                     <option value="cups">Cups</option>
-                    <option value="packs">Packs</option>
+                    <option value="dozen">Dozen</option>
+                    <option value="cans">Cans</option>
+                    <option value="bags">Bags</option>
                   </select>
                 </div>
               </div>
@@ -640,8 +638,8 @@ export default function InventoryManagementPage() {
                   <label className="block text-sm font-semibold text-gray-700 mb-2">Min Stock Level *</label>
                   <input
                     type="number"
-                    value={formData.minStock}
-                    onChange={(e) => setFormData({ ...formData, minStock: e.target.value })}
+                    value={formData.minStockLevel}
+                    onChange={(e) => setFormData({ ...formData, minStockLevel: e.target.value })}
                     required
                     min="0"
                     step="0.01"
@@ -654,8 +652,8 @@ export default function InventoryManagementPage() {
                   <label className="block text-sm font-semibold text-gray-700 mb-2">Price per Unit *</label>
                   <input
                     type="number"
-                    value={formData.price}
-                    onChange={(e) => setFormData({ ...formData, price: e.target.value })}
+                    value={formData.costPerUnit}
+                    onChange={(e) => setFormData({ ...formData, costPerUnit: e.target.value })}
                     required
                     min="0"
                     step="0.01"
@@ -722,7 +720,7 @@ export default function InventoryManagementPage() {
           <div className="bg-white rounded-3xl max-w-md w-full p-8 shadow-2xl">
             <h2 className="text-2xl font-bold text-gray-900 mb-2">Add Supply</h2>
             <p className="text-gray-600 mb-6">Restocking: {selectedItem.name}</p>
-            
+
             <form onSubmit={handleAddSupply} className="space-y-5">
               <div>
                 <label className="block text-sm font-semibold text-gray-700 mb-2">Quantity to Add *</label>
@@ -825,15 +823,15 @@ export default function InventoryManagementPage() {
               </div>
               <div className="p-4 bg-gray-50 rounded-xl">
                 <p className="text-sm text-gray-600 mb-1">Min Stock Level</p>
-                <p className="text-2xl font-bold text-gray-900">{selectedItem.minStock} {selectedItem.unit}</p>
+                <p className="text-2xl font-bold text-gray-900">{selectedItem.minStockLevel} {selectedItem.unit}</p>
               </div>
               <div className="p-4 bg-gray-50 rounded-xl">
                 <p className="text-sm text-gray-600 mb-1">Price per {selectedItem.unit}</p>
-                <p className="text-2xl font-bold text-orange-600">₹{selectedItem.price}</p>
+                <p className="text-2xl font-bold text-orange-600">₹{selectedItem.costPerUnit}</p>
               </div>
               <div className="p-4 bg-gray-50 rounded-xl">
                 <p className="text-sm text-gray-600 mb-1">Total Value</p>
-                <p className="text-2xl font-bold text-green-600">₹{(selectedItem.quantity * selectedItem.price).toLocaleString()}</p>
+                <p className="text-2xl font-bold text-green-600">₹{(selectedItem.quantity * selectedItem.costPerUnit).toLocaleString()}</p>
               </div>
               <div className="p-4 bg-gray-50 rounded-xl">
                 <p className="text-sm text-gray-600 mb-1">Category</p>
@@ -846,30 +844,26 @@ export default function InventoryManagementPage() {
             </div>
 
             {/* Stock Status */}
-            <div className={`mb-6 p-4 rounded-xl border-2 ${
-              selectedItem.quantity <= selectedItem.minStock 
-                ? 'bg-red-50 border-red-200' 
-                : 'bg-green-50 border-green-200'
-            }`}>
-              <p className={`font-bold mb-2 ${
-                selectedItem.quantity <= selectedItem.minStock ? 'text-red-900' : 'text-green-900'
+            <div className={`mb-6 p-4 rounded-xl border-2 ${selectedItem.quantity <= selectedItem.minStockLevel
+              ? 'bg-red-50 border-red-200'
+              : 'bg-green-50 border-green-200'
               }`}>
-                {selectedItem.quantity <= selectedItem.minStock ? '⚠️ Low Stock Alert' : '✅ Stock Level Good'}
+              <p className={`font-bold mb-2 ${selectedItem.quantity <= selectedItem.minStockLevel ? 'text-red-900' : 'text-green-900'
+                }`}>
+                {selectedItem.quantity <= selectedItem.minStockLevel ? '⚠️ Low Stock Alert' : '✅ Stock Level Good'}
               </p>
               <div className="w-full bg-gray-200 rounded-full h-3 mb-2">
                 <div
-                  className={`h-3 rounded-full transition-all ${
-                    selectedItem.quantity <= selectedItem.minStock ? 'bg-red-500' : 'bg-green-500'
-                  }`}
-                  style={{ width: `${Math.min((selectedItem.quantity / selectedItem.minStock) * 100, 100)}%` }}
+                  className={`h-3 rounded-full transition-all ${selectedItem.quantity <= selectedItem.minStockLevel ? 'bg-red-500' : 'bg-green-500'
+                    }`}
+                  style={{ width: `${Math.min((selectedItem.quantity / selectedItem.minStockLevel) * 100, 100)}%` }}
                 ></div>
               </div>
-              <p className={`text-sm ${
-                selectedItem.quantity <= selectedItem.minStock ? 'text-red-700' : 'text-green-700'
-              }`}>
-                {selectedItem.quantity <= selectedItem.minStock 
+              <p className={`text-sm ${selectedItem.quantity <= selectedItem.minStockLevel ? 'text-red-700' : 'text-green-700'
+                }`}>
+                {selectedItem.quantity <= selectedItem.minStockLevel
                   ? `Only ${selectedItem.quantity} ${selectedItem.unit} remaining. Restock needed!`
-                  : `${((selectedItem.quantity / selectedItem.minStock) * 100).toFixed(0)}% above minimum stock level`
+                  : `${((selectedItem.quantity / selectedItem.minStockLevel) * 100).toFixed(0)}% above minimum stock level`
                 }
               </p>
             </div>

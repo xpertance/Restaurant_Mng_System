@@ -9,49 +9,57 @@ export async function GET(request) {
   try {
     // const user = await requireAuth(request)
     await connectDB()
-    
+
     const { searchParams } = new URL(request.url)
-    
+
     // Build query
     const query = {}
-    
+
     // Filter by table
     const tableNumber = searchParams.get('tableNumber')
     if (tableNumber) {
       query.tableNumber = tableNumber
     }
-    
+
     // Filter by date range
     const startDate = searchParams.get('startDate')
     const endDate = searchParams.get('endDate')
     if (startDate || endDate) {
-      query.createdAt = {}
-      if (startDate) query.createdAt.$gte = new Date(startDate)
-      if (endDate) query.createdAt.$lte = new Date(endDate)
+      query.date = {}
+      if (startDate) query.date.$gte = new Date(startDate)
+      if (endDate) query.date.$lte = new Date(endDate)
     }
-    
+
     // Pagination
     const page = parseInt(searchParams.get('page')) || 1
-    const limit = parseInt(searchParams.get('limit')) || 50
+    const limit = parseInt(searchParams.get('limit')) || 1000 // Increased limit for reports
     const skip = (page - 1) * limit
-    
+
     // Sort
-    const sortBy = searchParams.get('sortBy') || 'createdAt'
+    const sortBy = searchParams.get('sortBy') || 'date'
     const sortOrder = searchParams.get('sortOrder') === 'asc' ? 1 : -1
     const sort = { [sortBy]: sortOrder }
-    
+
     // Execute query
     const bills = await Bill.find(query)
       .populate('tableId', 'tableNumber location')
-      .populate('orders', 'orderNumber status')
+      .populate({
+        path: 'orders',
+        select: 'orderNumber status servedBy',
+        populate: {
+          path: 'servedBy',
+          select: 'name'
+        }
+      })
+      .populate('createdBy', 'name role')
       .sort(sort)
       .skip(skip)
       .limit(limit)
       .lean()
-    
+
     // Get total count
     const total = await Bill.countDocuments(query)
-    
+
     return NextResponse.json(
       {
         success: true,
@@ -67,12 +75,12 @@ export async function GET(request) {
       },
       { status: 200 }
     )
-    
+
   } catch (error) {
     if (error.message === 'UNAUTHORIZED' || error.message === 'FORBIDDEN') {
       return handleAuthError(error)
     }
-    
+
     console.error('Get bills error:', error)
     return NextResponse.json(
       { success: false, error: 'Internal server error' },
@@ -86,9 +94,9 @@ export async function POST(request) {
   try {
     // const user = await requireAuth(request)
     await connectDB()
-    
+
     const data = await request.json()
-    
+
     // Validate required fields
     if (!data.billNumber || !data.items || data.items.length === 0) {
       return NextResponse.json(
@@ -96,7 +104,7 @@ export async function POST(request) {
         { status: 400 }
       )
     }
-    
+
     // Parse date - handle both ISO string and Date object
     let billDate
     if (data.date) {
@@ -108,7 +116,7 @@ export async function POST(request) {
     } else {
       billDate = new Date()
     }
-    
+
     // Create bill
     const bill = await Bill.create({
       billNumber: data.billNumber,
@@ -131,9 +139,9 @@ export async function POST(request) {
       orders: data.orders || [],
       // createdBy: user._id
     })
-    
+
     console.log(`Bill ${bill.billNumber} created for table ${bill.tableNumber}`)
-    
+
     return NextResponse.json(
       {
         success: true,
@@ -142,12 +150,12 @@ export async function POST(request) {
       },
       { status: 201 }
     )
-    
+
   } catch (error) {
     if (error.message === 'UNAUTHORIZED' || error.message === 'FORBIDDEN') {
       return handleAuthError(error)
     }
-    
+
     console.error('Create bill error:', error)
     return NextResponse.json(
       { success: false, error: 'Internal server error' },

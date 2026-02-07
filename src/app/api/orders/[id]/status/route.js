@@ -10,16 +10,16 @@ export async function PUT(request, { params }) {
   try {
     const user = await requireAuth(request)
     await connectDB()
-    
+
     const { status } = await request.json()
-    
+
     if (!status) {
       return NextResponse.json(
         { success: false, error: 'Status is required' },
         { status: 400 }
       )
     }
-    
+
     const validStatuses = ['pending', 'confirmed', 'preparing', 'ready', 'served', 'completed', 'cancelled']
     if (!validStatuses.includes(status)) {
       return NextResponse.json(
@@ -27,19 +27,21 @@ export async function PUT(request, { params }) {
         { status: 400 }
       )
     }
-    
-    const order = await Order.findById(params.id)
-    
+
+    const { id } = await params
+
+    const order = await Order.findById(id)
+
     if (!order) {
       return NextResponse.json(
         { success: false, error: 'Order not found' },
         { status: 404 }
       )
     }
-    
+
     // Change status
     await order.changeStatus(status, user._id)
-    
+
     // If order is completed, update table status
     // if (status === 'completed' || status === 'served') {
     //   const table = await Table.findById(order.table)
@@ -49,20 +51,20 @@ export async function PUT(request, { params }) {
     //       table: table._id,
     //       status: { $in: ['pending', 'confirmed', 'preparing', 'ready'] }
     //     })
-        
+
     //     if (pendingOrders === 0) {
     //       // No more pending orders, table can be marked as available after payment
     //       table.currentOrder = null
     //     }
     //   }
     // }
-    
+
     await order.populate([
       { path: 'table', select: 'tableNumber location' },
       { path: 'createdBy', select: 'name' },
       { path: 'servedBy', select: 'name' }
     ])
-    
+
     return NextResponse.json(
       {
         success: true,
@@ -71,12 +73,12 @@ export async function PUT(request, { params }) {
       },
       { status: 200 }
     )
-    
+
   } catch (error) {
     if (error.message === 'UNAUTHORIZED' || error.message === 'FORBIDDEN') {
       return handleAuthError(error)
     }
-    
+
     console.error('Update order status error:', error)
     return NextResponse.json(
       { success: false, error: 'Internal server error' },

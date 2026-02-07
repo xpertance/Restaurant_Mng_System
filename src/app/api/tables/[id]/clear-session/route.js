@@ -10,9 +10,9 @@ export async function POST(request, { params }) {
   try {
     // const user = await requireAuth(request)
     await connectDB()
-    
-    const { id } = params
-    
+
+    const { id } = await params
+
     // Find table
     const table = await Table.findById(id)
     if (!table) {
@@ -21,7 +21,7 @@ export async function POST(request, { params }) {
         { status: 404 }
       )
     }
-    
+
     // End current session if exists
     if (table.currentSession) {
       await TableSession.findByIdAndUpdate(
@@ -32,15 +32,15 @@ export async function POST(request, { params }) {
         }
       )
     }
-    
+
     // Clear table
     table.currentSession = null
     table.currentOrder = null
     table.status = 'available'
     await table.save()
-    
+
     console.log(`Session cleared for table ${table.tableNumber}`)
-    
+
     return NextResponse.json(
       {
         success: true,
@@ -49,12 +49,12 @@ export async function POST(request, { params }) {
       },
       { status: 200 }
     )
-    
+
   } catch (error) {
     if (error.message === 'UNAUTHORIZED' || error.message === 'FORBIDDEN') {
       return handleAuthError(error)
     }
-    
+
     console.error('Clear session error:', error)
     return NextResponse.json(
       { success: false, error: 'Internal server error' },

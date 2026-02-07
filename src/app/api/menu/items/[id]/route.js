@@ -8,21 +8,23 @@ import { requirePermission, handleAuthError } from '@/lib/auth'
 export async function GET(request, { params }) {
   try {
     await connectDB()
-    
-    const item = await MenuItem.findById(params.id)
+
+    const { id } = await params
+
+    const item = await MenuItem.findById(id)
       .populate('category', 'name icon kitchenStation')
       .lean()
-    
+
     if (!item) {
       return NextResponse.json(
         { success: false, error: 'Menu item not found' },
         { status: 404 }
       )
     }
-    
+
     // Increment view count (async, don't wait)
-    MenuItem.findByIdAndUpdate(params.id, { $inc: { viewCount: 1 } }).exec()
-    
+    MenuItem.findByIdAndUpdate(id, { $inc: { viewCount: 1 } }).exec()
+
     return NextResponse.json(
       {
         success: true,
@@ -30,7 +32,7 @@ export async function GET(request, { params }) {
       },
       { status: 200 }
     )
-    
+
   } catch (error) {
     console.error('Get menu item error:', error)
     return NextResponse.json(
@@ -45,25 +47,25 @@ export async function PUT(request, { params }) {
   try {
     // Check permissions
     // await requirePermission(request, 'canManageMenu')
-    
+
     await connectDB()
-    
+
     const data = await request.json()
-    const {id} = await params
+    const { id } = await params
     // Find and update
     const item = await MenuItem.findByIdAndUpdate(
       id,
       { $set: data },
       { new: true, runValidators: true }
     ).populate('category', 'name icon')
-    
+
     if (!item) {
       return NextResponse.json(
         { success: false, error: 'Menu item not found' },
         { status: 404 }
       )
     }
-    
+
     return NextResponse.json(
       {
         success: true,
@@ -72,12 +74,12 @@ export async function PUT(request, { params }) {
       },
       { status: 200 }
     )
-    
+
   } catch (error) {
     if (error.message === 'UNAUTHORIZED' || error.message === 'FORBIDDEN') {
       return handleAuthError(error)
     }
-    
+
     console.error('Update menu item error:', error)
     return NextResponse.json(
       { success: false, error: 'Internal server error' },
@@ -91,18 +93,20 @@ export async function DELETE(request, { params }) {
   try {
     // Check permissions
     await requirePermission(request, 'canManageMenu')
-    
+
     await connectDB()
-    
-    const item = await MenuItem.findByIdAndDelete(params.id)
-    
+
+    const { id } = await params
+
+    const item = await MenuItem.findByIdAndDelete(id)
+
     if (!item) {
       return NextResponse.json(
         { success: false, error: 'Menu item not found' },
         { status: 404 }
       )
     }
-    
+
     return NextResponse.json(
       {
         success: true,
@@ -110,12 +114,12 @@ export async function DELETE(request, { params }) {
       },
       { status: 200 }
     )
-    
+
   } catch (error) {
     if (error.message === 'UNAUTHORIZED' || error.message === 'FORBIDDEN') {
       return handleAuthError(error)
     }
-    
+
     console.error('Delete menu item error:', error)
     return NextResponse.json(
       { success: false, error: 'Internal server error' },

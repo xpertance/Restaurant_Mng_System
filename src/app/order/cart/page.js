@@ -40,8 +40,8 @@ export default function CartPage() {
           quantity: item.quantity,
           specialInstructions: item.customization || ''
         })),
-        taxPercent: 5,
-        serviceChargePercent: 10,
+        taxPercent: 0,
+        serviceChargePercent: 0,
         notes: orderNotes,
         customer: {
           name: 'Guest', // Can be updated if you collect customer info
@@ -64,7 +64,7 @@ export default function CartPage() {
         // Save order details for confirmation page
         localStorage.setItem('currentOrder', JSON.stringify(result.data.order))
         localStorage.setItem('orderNotes', orderNotes)
-        
+
         // Navigate to confirmation
         router.push('/order/confirmation')
       } else {
@@ -85,9 +85,9 @@ export default function CartPage() {
   }
 
   const subtotal = getCartTotal()
-  const gst = subtotal * 0.05 // 5% GST
-  const serviceCharge = subtotal * 0.10 // 10% service charge
-  const total = subtotal + gst + serviceCharge
+  // const gst = subtotal * 0.05 // 5% GST
+  // const serviceCharge = subtotal * 0.10 // 10% service charge
+  const total = subtotal // + gst + serviceCharge
 
   // Show loading while cart is being loaded
   if (!isLoaded) {
@@ -206,19 +206,11 @@ export default function CartPage() {
         {/* Bill Summary */}
         <div className="bg-white rounded-2xl shadow-md p-6">
           <h3 className="font-display text-xl font-bold mb-4">Bill Summary</h3>
-          
+
           <div className="space-y-3 mb-4 pb-4 border-b border-gray-200">
             <div className="flex justify-between text-gray-600">
               <span>Subtotal ({getCartCount()} items)</span>
               <span className="font-medium">₹{subtotal.toFixed(2)}</span>
-            </div>
-            <div className="flex justify-between text-gray-600">
-              <span>GST (5%)</span>
-              <span className="font-medium">₹{gst.toFixed(2)}</span>
-            </div>
-            <div className="flex justify-between text-gray-600">
-              <span>Service Charge (10%)</span>
-              <span className="font-medium">₹{serviceCharge.toFixed(2)}</span>
             </div>
           </div>
 
@@ -241,8 +233,8 @@ export default function CartPage() {
             </div>
           </div>
 
-          <Button 
-            variant="primary" 
+          <Button
+            variant="primary"
             className="w-full py-4 text-lg"
             onClick={handlePlaceOrder}
             disabled={isSubmitting}

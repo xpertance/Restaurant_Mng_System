@@ -18,6 +18,13 @@ const ingredientSchema = new mongoose.Schema({
     enum: ['Vegetables', 'Fruits', 'Grains', 'Dairy', 'Meat', 'Seafood', 'Spices', 'Oils', 'Beverages', 'Other'],
     default: 'Other'
   },
+  // Stock Type (Main vs Counter)
+  type: {
+    type: String,
+    enum: ['main', 'counter'],
+    default: 'main',
+    required: true
+  },
   // Stock management
   quantity: {
     type: Number,
@@ -28,7 +35,7 @@ const ingredientSchema = new mongoose.Schema({
   unit: {
     type: String,
     required: [true, 'Unit is required'],
-    enum: ['kg', 'g', 'L', 'ml', 'pieces', 'dozen', 'packets', 'bags', 'cans'],
+    enum: ['kg', 'g', 'L', 'ml', 'pieces', 'dozen', 'packets', 'bags', 'cans', 'bottles', 'cups'],
     default: 'kg'
   },
   minStockLevel: {
@@ -131,19 +138,19 @@ const ingredientSchema = new mongoose.Schema({
 })
 
 // Indexes
-ingredientSchema.index({ name: 1 })
+// name: 1 is already indexed due to unique: true constraint
 ingredientSchema.index({ category: 1, status: 1 })
 ingredientSchema.index({ status: 1 })
 ingredientSchema.index({ expiryDate: 1 })
 
 // Calculate total value before saving
-ingredientSchema.pre('save', function(next) {
+ingredientSchema.pre('save', function (next) {
   this.totalValue = this.quantity * this.costPerUnit
   next()
 })
 
 // Update status based on quantity
-ingredientSchema.pre('save', function(next) {
+ingredientSchema.pre('save', function (next) {
   // Check expiry
   if (this.expiryDate && new Date() > this.expiryDate) {
     this.status = 'expired'
@@ -158,10 +165,10 @@ ingredientSchema.pre('save', function(next) {
 })
 
 // Add stock
-ingredientSchema.methods.addStock = function(quantity, type = 'purchase', notes = '', userId = null) {
+ingredientSchema.methods.addStock = function (quantity, type = 'purchase', notes = '', userId = null) {
   const previousStock = this.quantity
   this.quantity += quantity
-  
+
   // Add to history
   this.stockHistory.push({
     type,
@@ -171,19 +178,19 @@ ingredientSchema.methods.addStock = function(quantity, type = 'purchase', notes 
     notes,
     recordedBy: userId
   })
-  
+
   if (type === 'purchase') {
     this.lastRestocked = new Date()
   }
-  
+
   return this.save()
 }
 
 // Remove stock
-ingredientSchema.methods.removeStock = function(quantity, type = 'usage', notes = '', userId = null) {
+ingredientSchema.methods.removeStock = function (quantity, type = 'usage', notes = '', userId = null) {
   const previousStock = this.quantity
   this.quantity = Math.max(0, this.quantity - quantity)
-  
+
   // Add to history
   this.stockHistory.push({
     type,
@@ -193,21 +200,21 @@ ingredientSchema.methods.removeStock = function(quantity, type = 'usage', notes 
     notes,
     recordedBy: userId
   })
-  
+
   if (type === 'usage') {
     this.lastUsed = new Date()
   }
-  
+
   return this.save()
 }
 
 // Check if needs reorder
-ingredientSchema.methods.needsReorder = function() {
+ingredientSchema.methods.needsReorder = function () {
   return this.quantity <= this.reorderPoint && this.status !== 'expired'
 }
 
 // Get stock percentage
-ingredientSchema.virtual('stockPercentage').get(function() {
+ingredientSchema.virtual('stockPercentage').get(function () {
   if (this.maxStockLevel === 0) return 0
   return Math.round((this.quantity / this.maxStockLevel) * 100)
 })

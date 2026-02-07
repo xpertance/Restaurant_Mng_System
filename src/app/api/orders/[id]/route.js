@@ -9,8 +9,10 @@ export async function GET(request, { params }) {
   try {
     await requireAuth(request)
     await connectDB()
-    
-    const order = await Order.findById(params.id)
+
+    const { id } = await params
+
+    const order = await Order.findById(id)
       .populate('table', 'tableNumber location floor')
       .populate('session')
       .populate('createdBy', 'name role')
@@ -18,14 +20,14 @@ export async function GET(request, { params }) {
       .populate('approvedBy', 'name')
       .populate('items.menuItem', 'name image category')
       .lean()
-    
+
     if (!order) {
       return NextResponse.json(
         { success: false, error: 'Order not found' },
         { status: 404 }
       )
     }
-    
+
     return NextResponse.json(
       {
         success: true,
@@ -33,12 +35,12 @@ export async function GET(request, { params }) {
       },
       { status: 200 }
     )
-    
+
   } catch (error) {
     if (error.message === 'UNAUTHORIZED' || error.message === 'FORBIDDEN') {
       return handleAuthError(error)
     }
-    
+
     console.error('Get order error:', error)
     return NextResponse.json(
       { success: false, error: 'Internal server error' },
@@ -52,10 +54,10 @@ export async function GET(request, { params }) {
 export async function PUT(request, { params }) {
   try {
     await connectDB();
-    
-    const {id} = await params; // FIXED
+
+    const { id } = await params; // FIXED
     const data = await request.json();
-    console.log("idddddddddddddd",id)
+    console.log("idddddddddddddd", id)
     const order = await Order.findById(id);
     if (!order) {
       return NextResponse.json({ success: false, error: "Order not found" }, { status: 404 });
@@ -97,7 +99,7 @@ export async function DELETE(request, { params }) {
   try {
     await connectDB();
 
-    const {id} = await params; // FIXED — no await
+    const { id } = await params; // FIXED — no await
 
     if (!id) {
       return NextResponse.json(

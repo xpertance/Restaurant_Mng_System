@@ -9,18 +9,20 @@ export async function GET(request, { params }) {
   try {
     await requireAuth(request)
     await connectDB()
-    
-    const ingredient = await Ingredient.findById(params.id)
+
+    const { id } = await params
+
+    const ingredient = await Ingredient.findById(id)
       .populate('stockHistory.recordedBy', 'name role')
       .lean()
-    
+
     if (!ingredient) {
       return NextResponse.json(
         { success: false, error: 'Inventory item not found' },
         { status: 404 }
       )
     }
-    
+
     return NextResponse.json(
       {
         success: true,
@@ -28,12 +30,12 @@ export async function GET(request, { params }) {
       },
       { status: 200 }
     )
-    
+
   } catch (error) {
     if (error.message === 'UNAUTHORIZED' || error.message === 'FORBIDDEN') {
       return handleAuthError(error)
     }
-    
+
     console.error('Get inventory item error:', error)
     return NextResponse.json(
       { success: false, error: 'Internal server error' },
@@ -47,25 +49,27 @@ export async function PUT(request, { params }) {
   try {
     await requireAuth(request)
     await connectDB()
-    
+
     const data = await request.json()
-    
-    const ingredient = await Ingredient.findById(params.id)
-    
+
+    const { id } = await params
+
+    const ingredient = await Ingredient.findById(id)
+
     if (!ingredient) {
       return NextResponse.json(
         { success: false, error: 'Inventory item not found' },
         { status: 404 }
       )
     }
-    
+
     // If name is being updated, check for duplicates
     if (data.name && data.name !== ingredient.name) {
       const existingIngredient = await Ingredient.findOne({
         name: { $regex: new RegExp(`^${data.name}$`, 'i') },
-        _id: { $ne: params.id }
+        _id: { $ne: id }
       })
-      
+
       if (existingIngredient) {
         return NextResponse.json(
           { success: false, error: 'Ingredient with this name already exists' },
@@ -73,16 +77,16 @@ export async function PUT(request, { params }) {
         )
       }
     }
-    
+
     // Update fields
     Object.keys(data).forEach(key => {
       if (key !== 'stockHistory' && key !== '_id') {
         ingredient[key] = data[key]
       }
     })
-    
+
     await ingredient.save()
-    
+
     return NextResponse.json(
       {
         success: true,
@@ -91,12 +95,12 @@ export async function PUT(request, { params }) {
       },
       { status: 200 }
     )
-    
+
   } catch (error) {
     if (error.message === 'UNAUTHORIZED' || error.message === 'FORBIDDEN') {
       return handleAuthError(error)
     }
-    
+
     console.error('Update inventory item error:', error)
     return NextResponse.json(
       { success: false, error: 'Internal server error' },
@@ -110,16 +114,18 @@ export async function DELETE(request, { params }) {
   try {
     await requireAuth(request)
     await connectDB()
-    
-    const ingredient = await Ingredient.findByIdAndDelete(params.id)
-    
+
+    const { id } = await params
+
+    const ingredient = await Ingredient.findByIdAndDelete(id)
+
     if (!ingredient) {
       return NextResponse.json(
         { success: false, error: 'Inventory item not found' },
         { status: 404 }
       )
     }
-    
+
     return NextResponse.json(
       {
         success: true,
@@ -127,12 +133,12 @@ export async function DELETE(request, { params }) {
       },
       { status: 200 }
     )
-    
+
   } catch (error) {
     if (error.message === 'UNAUTHORIZED' || error.message === 'FORBIDDEN') {
       return handleAuthError(error)
     }
-    
+
     console.error('Delete inventory item error:', error)
     return NextResponse.json(
       { success: false, error: 'Internal server error' },
